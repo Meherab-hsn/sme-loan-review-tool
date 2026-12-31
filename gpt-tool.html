@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SME Loan Review Priority Tool</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#142d43;font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;--green:#007566;--line:#dce5ea}
+main{max-width:1180px;margin:auto;padding:44px 28px}
+header,.row,.metrics{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{justify-content:start;gap:16px;margin-bottom:28px}
+svg{background:#10334a;padding:11px;border-radius:13px;flex:none}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(21px,3vw,30px);letter-spacing:-.04em}
+h2{font-size:20px;letter-spacing:-.03em}
+h3{font-size:16px}
+p,small,footer,th{color:#566c7d}
+small,footer,th{font-size:12px}
+.grid{display:grid;grid-template-columns:1.85fr 1fr;gap:22px}
+section{min-width:0;background:white;border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 4px 16px #18344a06}
+.tag,output{background:#e5f5f0;color:#006658;padding:5px 10px;border-radius:7px;font-weight:650;white-space:nowrap}
+.tag{font-size:12px}
+.controls{margin:24px 0 20px}
+label,.controls{font-size:13px;font-weight:600}
+input,select,button{width:100%;font:inherit;color:inherit;cursor:pointer}
+input[type=range]{margin:10px 0 0;accent-color:var(--green)}
+.metrics{background:#f2f7f8;padding:18px 0;border-radius:12px;margin-bottom:26px}
+.metrics div{flex:1;text-align:center}
+.metrics div+div{border-left:1px solid #cfdfe3}
+strong{display:block;font-size:30px;letter-spacing:-.04em}
+.metrics div:last-child{color:var(--green)}
+table{border-collapse:collapse;width:100%;margin-top:12px;text-align:left;font-size:13px}
+th,td{padding:13px 6px;border-bottom:1px solid #e7edf1}
+th{font-weight:600;background:#f6f8fa}
+tr:last-child td{border:0}
+td:first-child,th:first-child{text-align:center;color:#607687}
+:is(td,th):nth-last-child(-n+2){text-align:right}
+td:last-child{font-weight:700}
+i{display:inline-block;width:52px;height:6px;border-radius:5px;background:linear-gradient(90deg,#09897a var(--r),#e2ecee 0);margin:0 9px 2px 0}
+form{display:grid;gap:14px;margin-top:22px}
+select,input[type=number]{display:block;background:white;border:1px solid #cbd7df;border-radius:8px;padding:10px;margin-top:5px;font-weight:400;height:42px;font-size:14px}
+input[type=number]{cursor:text}
+button{background:var(--green);color:white;padding:13px;border:0;border-radius:9px;font-weight:650;margin-top:5px}
+button:hover{background:#005e53}
+:focus-visible{outline:3px solid #4ba99f;outline-offset:2px}
+#result{background:#10334a;color:white;padding:15px 18px;border-radius:12px;margin-top:18px}
+#result small{color:#c4d9e3}
+footer{text-align:center;margin-top:22px}
+@media(max-width:980px){.grid{grid-template-columns:1fr}main{max-width:760px}}
+@media(max-width:620px){
+main{padding:22px 10px}section{padding:17px 13px}
+header{gap:10px}svg{width:40px;height:40px;padding:7px}
+p{font-size:12px}h2{font-size:17px}strong{font-size:24px}
+.metrics{gap:0}.metrics small{font-size:11px}
+table{font-size:11px}td,th{padding:12px 2px}th{font-size:10px}
+td:nth-child(2){overflow-wrap:anywhere}i{display:none}select,input[type=number]{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<svg width="54" height="54" viewBox="0 0 32 32" aria-hidden="true">
+<path d="M5 26V18M15 26V12M25 26V5" stroke="#64e1c2" stroke-width="6" stroke-linecap="round"/>
+</svg>
+<div><h1>SME Loan Review Priority Tool</h1>
+<p>Review the highest-risk disbursed loans first.</p></div>
+</header>
+<div class="grid">
+<section>
+<div class="row"><h2>Review priority</h2><span class="tag" id="mode"></span></div>
+<small>Test set · 240 loans · 61 missed-payment cases</small>
+<div class="controls">
+<div class="row"><label for="capacity">Review capacity</label><output for="capacity" id="pct"></output></div>
+<input id="capacity" type="range" min="5" max="50" value="20">
+<div class="row"><small>5%</small><small>50%</small></div>
+</div>
+<div class="metrics" aria-live="polite">
+<div><small>Loans to review</small><strong id="reviews"></strong></div>
+<div><small>Cases caught</small><strong id="cases"></strong></div>
+<div><small>% caught</small><strong id="rate"></strong></div>
+</div>
+<div class="row"><h3>Priority list</h3><small>Sample data · Top 6</small></div>
+<table aria-label="Sample priority list">
+<thead><tr><th>Rank</th><th>Loan ID</th><th>Sector</th><th>Amount (BDT)</th><th>Risk score</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</section>
+<section>
+<div class="row"><h2>Risk prediction</h2><span class="tag">Demo rule</span></div>
+<form id="form">
+<label>Sector<select name="sector">
+<option value="5">Retail</option><option value="7">Manufacturing</option>
+<option value="3">Services</option><option value="9">Agriculture</option>
+</select></label>
+<label>Loan amount (BDT)<input type="number" name="amount" min="1" max="9999999999" required value="850000"></label>
+<label>Monthly profit (BDT)<input type="number" name="profit" min="-9999999999" max="9999999999" required value="65000"></label>
+<label>Late payment history<select name="late"><option value="0">No</option><option value="30">Yes</option></select></label>
+<label>Collateral level<select name="collateral">
+<option value="15">Low</option><option value="8" selected>Medium</option><option value="0">High</option>
+</select></label>
+<button>Estimate risk</button>
+</form>
+<div id="result" class="row" aria-live="polite">
+<div><small>Demo estimate</small><strong id="score">—</strong></div>
+<span id="level"></span>
+</div>
+</section>
+</div>
+<footer>Demo based on 1,200 approved Bangladesh SME loans from public Zenodo data · Sample data · Not a bank decision</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const loans = [
+ ["SME-0842","Retail",850000,94],
+ ["SME-0317","Manufacturing",2450000,91],
+ ["SME-1095","Services",620000,88],
+ ["SME-0526","Agriculture",1200000,85],
+ ["SME-0764","Retail",480000,82],
+ ["SME-0128","Manufacturing",1850000,79]
+];
+$("rows").innerHTML = loans.map(([id,sector,amount,risk],index) =>
+ '<tr><td>'+(index+1)+'</td><td>'+id+'</td><td>'+sector+
+ '</td><td>'+amount.toLocaleString("en-IN")+'</td><td><i style="--r:'+risk+'%"></i>'+risk+'%</td></tr>'
+).join("");
+
+// Supplied test results from the Zenodo-trained priority demo at 10%, 20%, 30%. Interpolate toward full coverage.
+const points = [[0,0],[24,20],[48,34],[72,42],[240,61]];
+function update(){
+ const p = +$("capacity").value;
+ const n = Math.round(240*p/100);
+ const k = points.findIndex(([x]) => x>=n);
+ const [a,b] = points[k-1], [c,d] = points[k];
+ const caught = Math.round(b+(n-a)*(d-b)/(c-a));
+ $("mode").textContent = n===c ? "Demo result" : "Demo estimate";
+ $("pct").textContent = p+"%";
+ $("reviews").textContent = n;
+ $("cases").textContent = caught;
+ $("rate").textContent = Math.round(caught*100/61)+"%";
+}
+$("capacity").oninput = update;
+update();
+
+const form = $("form");
+form.oninput = () => {
+ $("score").textContent = "—";
+ $("level").textContent = "";
+};
+form.onsubmit = event => {
+ event.preventDefault();
+ const f = form.elements;
+ // Illustrative points only. Select values are points.
+ // Loan burden adds 1.5 points per month of profit, capped at 35.
+ const burden = +f.profit.value<=0 ? 35 :
+   Math.min(35,1.5*f.amount.value/f.profit.value);
+ const risk = Math.round(6 + +f.sector.value + burden +
+   +f.late.value + +f.collateral.value);
+ $("score").textContent = risk+"%";
+ $("level").textContent = risk<30 ? "Low" : risk<60 ? "Medium" : "High";
+ $("level").style.color = risk<30 ? "#76efd0" : risk<60 ? "#ffda87" : "#ffaba9";
+};
+</script>
+</body>
+</html>
